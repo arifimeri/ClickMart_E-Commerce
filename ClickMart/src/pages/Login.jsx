@@ -1,17 +1,19 @@
-import React, { useState } from "react";
+import React, { useState, useContext } from "react";
 import { supabase } from "../supabaseClient";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
-import { Eye, EyeOff } from "lucide-react"; // Importojmë ikonat
+import { Eye, EyeOff } from "lucide-react";
+import { ShopContext } from "../context/ShopContext";
 
 const Login = () => {
+  const { setToken } = useContext(ShopContext);
   const [currentState, setCurrentState] = useState('Login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false); // State për syrin
+  const [showPassword, setShowPassword] = useState(false);
 
-  // State për kontrollin e gabimeve në kohë reale
+  // State për kontrollin e gabimeve në kohë reale (vetëm për Sign Up)
   const [passwordErrors, setPasswordErrors] = useState({
     length: false,
     number: false,
@@ -21,12 +23,11 @@ const Login = () => {
 
   const navigate = useNavigate();
 
-  // Ndryshimi i fjalëkalimit në kohë reale
+  // Ndryshimi i fjalëkalimit dhe kontrolli i rregullave
   const handlePasswordChange = (e) => {
     const value = e.target.value;
     setPassword(value);
 
-    // Kontrollojmë kriteret vetëm nëse jemi në Sign Up
     setPasswordErrors({
       length: value.length >= 6,
       number: /\d/.test(value),
@@ -35,7 +36,7 @@ const Login = () => {
     });
   };
 
-  // Funksioni për të pastruar gabimet dhe fjalëkalimin kur ndërrojmë faqen
+  // Pastrimi i fushave kur kalon mes Login dhe Sign Up
   const toggleState = (state) => {
     setCurrentState(state);
     setPassword('');
@@ -53,7 +54,7 @@ const Login = () => {
 
     try {
       if (currentState === 'Sign Up') {
-        // Kontrollojmë nëse të gjitha kriteret janë true për regjistrim
+        // Kontrollojmë nëse fjalëkalimi plotëson të gjitha rregullat
         const isPasswordValid = 
           passwordErrors.length && 
           passwordErrors.number && 
@@ -72,26 +73,33 @@ const Login = () => {
             data: {
               display_name: name,
             },
+            // Dërgon përdoruesin prapa te uebsajti pasi klikon linkun në email
+            emailRedirectTo: window.location.origin,
           },
         });
 
         if (error) throw error;
 
-        toast.success("Llogaria u krijua me sukses");
+        toast.info("Llogaria u krijua! Ju lutem kontrolloni email-in tuaj për ta konfirmuar.");
         toggleState('Login');
       } else {
+        // Procesi i Login
         const { data, error } = await supabase.auth.signInWithPassword({
           email: email,
           password: password
         });
+
         if (error) throw error;
 
-        toast.success("Mireseerdhet!");
-        navigate('/');
+        if (data?.session) {
+          setToken(data.session.access_token);
+          toast.success("Mirëseerdhët!");
+          navigate('/');
+        }
       }
     } catch (error) {
       toast.error(error.message);
-      console.log("Gabim ne authentikim:", error.message);
+      console.error("Gabim në autentikim:", error.message);
     }
   };
 
@@ -122,7 +130,7 @@ const Login = () => {
           required
         />
 
-        {/* Inputi i Fjalëkalimit me Syrin */}
+        {/* Inputi i Fjalëkalimit me Butonin e Syrit */}
         <div className="relative w-full">
           <input 
             type={showPassword ? "text" : "password"} 
@@ -141,7 +149,7 @@ const Login = () => {
           </button>
         </div>
 
-        {/* Warning-et në kohë reale SHFAQEN VETËM NË SIGN UP */}
+        {/* Informimi për kriteret e fjalëkalimit (Shfaqet vetëm në Sign Up) */}
         {currentState === 'Sign Up' && password.length > 0 && (
           <div className="w-full text-xs p-3 bg-gray-50 rounded border border-gray-200 space-y-1">
             <p className={passwordErrors.length ? "text-green-600 font-medium" : "text-red-500"}>
@@ -168,11 +176,11 @@ const Login = () => {
           }
         </div>
         
-        <button className="bg-black text-white font-light px-8 py-2 mt-4">
+        <button className="bg-black text-white font-light px-8 py-2 mt-4 hover:bg-gray-800 transition">
           {currentState === 'Login' ? 'Sign In' : 'Sign Up'}
         </button>
     </form>
-  )
+  );
 };
 
 export default Login;
